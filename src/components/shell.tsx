@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
   Bell, Bookmark, Compass, ExternalLink as ExternalIcon, Globe2, House, LogOut, Menu, Plus,
   Rabbit, Search, Settings2, TrendingUp, UsersRound, UserRound,
@@ -8,12 +7,13 @@ import { Link, NavLink, useLocation, useNavigate, useNavigationType } from 'reac
 import { Avatar, ExternalLink, NoticeView } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { WelcomeCard } from '@/components/welcome-card'
 import { useApp } from '@/lib/app-state'
 import { actorName } from '@/lib/lemmy'
-import { communityPath, getPostSourceScroll, personPath, searchPath } from '@/lib/routes'
+import { communityPath, personPath } from '@/lib/routes'
+import { getPostSourcePosition, restorePostSource } from '@/lib/post-scroll'
+import { useTrendingCommunities } from '@/lib/use-trending-communities'
 import { cn, compact, hostname } from '@/lib/utils'
 
 const navigation = [
@@ -31,36 +31,21 @@ function Brand() {
 }
 
 function Header() {
-  const { person, session, origin, setModal, compose, startSession, client, notify, unreadCount } = useApp()
-  const location = useLocation()
+  const { person, session, origin, modal, setModal, compose, startSession, client, notify, unreadCount } = useApp()
   const navigate = useNavigate()
-  const [search, setSearch] = useState('')
-  const input = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    setSearch(location.pathname === '/search' ? new URLSearchParams(location.search).get('q') ?? '' : '')
-  }, [location.pathname, location.search])
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
-      const isTyping = Boolean(target?.closest('input, textarea, select, [contenteditable]'))
-      if (!isTyping && !event.altKey && !event.metaKey && !event.ctrlKey && event.key === '/' && input.current?.getClientRects().length) {
+      const isEditing = target?.closest('input, textarea, select, [contenteditable], [role="dialog"]')
+      if (!modal && !isEditing && !event.altKey && !event.metaKey && !event.ctrlKey && event.key === '/') {
         event.preventDefault()
-        input.current.focus()
+        setModal({ name: 'search' })
       }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [])
-
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (search.trim()) {
-      navigate(searchPath(search.trim()))
-      input.current?.blur()
-    }
-  }
+  }, [modal, setModal])
 
   function logOut() {
     void client.logout().catch(() => undefined)
@@ -72,13 +57,11 @@ function Header() {
   return <header className="topbar">
     <div className="topbar-inner">
       <div className="topbar-brand"><Button variant="ghost" size="icon" className="mobile-menu-button" aria-label="Open menu" onClick={() => setModal({ name: 'menu' })}><Menu /></Button><Brand /></div>
-      <form className="top-search" role="search" onSubmit={submit}>
-        <Search size={17} aria-hidden />
-        <Input ref={input} aria-label="Search Lemmy" placeholder="Search posts and communities…" value={search} onChange={event => setSearch(event.target.value)} />
-        <kbd aria-hidden>/</kbd>
-      </form>
+      <Button className="header-search" variant="outline" aria-haspopup="dialog" aria-keyshortcuts="/" onClick={() => setModal({ name: 'search' })}>
+        <Search aria-hidden="true" /><span>Search posts or communities</span><kbd aria-hidden="true">/</kbd>
+      </Button>
       <div className="header-actions">
-        <Button variant="ghost" size="icon" asChild className="mobile-search"><Link to="/search" aria-label="Search"><Search /></Link></Button>
+        <Button variant="ghost" size="icon" className="mobile-search" aria-label="Search" aria-haspopup="dialog" onClick={() => setModal({ name: 'search' })}><Search /></Button>
         <Button className="header-post" onClick={() => compose()}><Plus /> Create post</Button>
         {session && person ? <>
           <Button variant="ghost" size="icon" asChild className="header-bell"><Link to="/inbox" aria-label={unreadCount ? 'Inbox, ' + unreadCount + ' unread' : 'Inbox'}><Bell />{unreadCount > 0 && <i />}</Link></Button>
@@ -139,13 +122,9 @@ export function SideNavigation({ close }: { close?: () => void }) {
 }
 
 export function RightRail() {
-  const { origin, client, scope, preferences } = useApp()
+  const { origin, preferences } = useApp()
   const { pathname } = useLocation()
-  const trending = useQuery({
-    queryKey: [...scope, 'trending', preferences.showNsfw],
-    queryFn: ({ signal }) => client.communities('All', 'TopWeek', 1, preferences.showNsfw, signal, 7),
-    staleTime: 120_000,
-  })
+  const trending = useTrendingCommunities()
   const communities = (trending.data?.communities ?? []).filter(view => preferences.showNsfw || !view.community.nsfw).slice(0, 5)
   return <aside className="right-rail" aria-label="Community discovery">
     <Card className="rail-card trending-card">
@@ -184,20 +163,28 @@ function MobileNavigation() {
 
 export function Shell({ children }: { children: ReactNode }) {
   const { notice, setNotice } = useApp()
-  const { key, pathname } = useLocation()
+  const { key, pathname, search } = useLocation()
   const navigationType = useNavigationType()
+  const main = useRef<HTMLElement>(null)
   const previousPathname = useRef<string>(undefined)
+  useLayoutEffect(() => {
+    const previous = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
+    return () => { window.history.scrollRestoration = previous }
+  }, [])
   useLayoutEffect(() => {
     if (previousPathname.current === pathname) return
     previousPathname.current = pathname
-    window.scrollTo(0, navigationType === 'POP' ? getPostSourceScroll(key) ?? 0 : 0)
-  }, [key, navigationType, pathname])
+    const position = navigationType === 'POP' ? getPostSourcePosition({ key, pathname, search }) : undefined
+    if (position && main.current) return restorePostSource(main.current, position)
+    window.scrollTo(0, 0)
+  }, [key, navigationType, pathname, search])
   return <>
     <a className="skip-link" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>Skip to content</a>
     <Header />
     <div className="app-layout">
       <aside className="left-rail"><SideNavigation /></aside>
-      <main className="main-content" id="main-content" tabIndex={-1}>{children}</main>
+      <main ref={main} className="main-content" id="main-content" tabIndex={-1}>{children}</main>
       <RightRail />
     </div>
     <MobileNavigation />

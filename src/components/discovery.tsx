@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { Bell, BellOff, Check, Compass, ExternalLink as ExternalIcon, Flag, Globe2, LoaderCircle, MoreHorizontal, Plus, Search, UsersRound } from 'lucide-react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ActionDialog, PostCard } from '@/components/posts'
 import { PostLink } from '@/components/post-navigation'
 import { FeedControls, PostsFeed, useFeedSort } from '@/components/posts-feed'
@@ -12,9 +12,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Input } from '@/components/ui/input'
 import { useApp } from '@/lib/app-state'
-import { communityPath, personPath, postPath, searchPath } from '@/lib/routes'
+import { communityPath, personPath, postPath, searchCategories } from '@/lib/routes'
 import type { CommunityView, FeedType, PostSort, SearchResponse, SearchType } from '@/lib/types'
 import { cn, compact, hostname, safeUrl } from '@/lib/utils'
 
@@ -58,12 +57,10 @@ function CommunityCard({ view }: { view: CommunityView }) {
 }
 
 export function CommunitiesPage() {
-  const { client, scope, session, site, preferences, requireAccount } = useApp()
+  const { client, scope, session, site, preferences, requireAccount, setModal } = useApp()
   const [filter, setFilter] = useState<FeedType>('All')
   const [sort, setSort] = useState<PostSort>('TopWeek')
-  const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
-  const navigate = useNavigate()
   const query = useInfiniteQuery({
     queryKey: [...scope, 'communities', filter, sort, preferences.showNsfw],
     queryFn: ({ signal, pageParam }) => client.communities(filter, sort, pageParam, preferences.showNsfw, signal),
@@ -76,9 +73,9 @@ export function CommunitiesPage() {
     <div className="page-heading with-heading-action"><span className="page-icon"><Compass /></span><div><h1>Communities</h1><p>Find and follow communities across the fediverse.</p></div>
       {(!site.data?.site_view.local_site?.community_creation_admin_only || site.data?.my_user?.local_user_view.local_user?.admin) && <Button size="sm" variant="outline" onClick={() => { if (requireAccount()) setCreating(true) }}><Plus /> Create community</Button>}
     </div>
-    <form className="page-search" onSubmit={event => { event.preventDefault(); if (search.trim()) navigate(searchPath(search.trim(), 'Communities')) }}>
-      <Search size={18} /><Input aria-label="Search communities" placeholder="Search communities…" value={search} onChange={event => setSearch(event.target.value)} /><Button>Search</Button>
-    </form>
+    <Button className="page-search-launch" variant="outline" aria-haspopup="dialog" onClick={() => setModal({ name: 'search', searchType: 'Communities' })}>
+      <Search aria-hidden="true" /> Search communities
+    </Button>
     <div className="feed-toolbar discovery-toolbar">
       <div className="feed-tabs" aria-label="Community sources">
         {(['All', 'Local', ...(session ? ['Subscribed'] : [])] as FeedType[]).map(value => <button key={value} type="button" aria-pressed={filter === value} className={cn(filter === value && 'selected')} onClick={() => setFilter(value)}>{value}</button>)}
@@ -146,22 +143,18 @@ export function CommunityPage() {
   </>
 }
 
-const searchTypes: ReadonlyArray<readonly [SearchType, keyof SearchResponse, string]> = [['Posts', 'posts', 'Posts'], ['Communities', 'communities', 'Communities'], ['Comments', 'comments', 'Comments'], ['Users', 'users', 'People']]
-
 export function SearchPage() {
   const [params, setParams] = useSearchParams()
   const term = params.get('q')?.trim() ?? ''
-  const [type, key] = searchTypes.find(([id]) => id === params.get('type')) ?? searchTypes[0]
+  const [type, key] = searchCategories.find(([id]) => id === params.get('type')) ?? searchCategories[0]
   return <SearchContent key={term} term={term} type={type} resultKey={key} changeType={next => {
     setParams(previous => { const p = new URLSearchParams(previous); p.set('type', next); return p })
   }} />
 }
 
 function SearchContent({ term, type, resultKey, changeType }: { term: string; type: SearchType; resultKey: keyof SearchResponse; changeType: (value: SearchType) => void }) {
-  const { client, scope, displayActor, preferences } = useApp()
-  const [input, setInput] = useState(term)
+  const { client, scope, displayActor, preferences, setModal } = useApp()
   const [sort, setSort] = useFeedSort('TopAll')
-  const navigate = useNavigate()
   const isAddress = /^(?:https?:\/\/|[!@][^\s]+@)/i.test(term)
   const query = useInfiniteQuery({
     queryKey: [...scope, 'search', term, type, sort],
@@ -180,10 +173,6 @@ function SearchContent({ term, type, resultKey, changeType }: { term: string; ty
     : found?.comment && (preferences.showNsfw || !found.comment.post.nsfw && !found.comment.community.nsfw) ? postPath(found.comment.comment.post_id, found.comment.comment.id)
     : found?.community && (preferences.showNsfw || !found.community.community.nsfw) ? communityPath(displayActor(found.community.community))
     : found?.person ? personPath(displayActor(found.person.person)) : undefined
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if (input.trim()) navigate(searchPath(input.trim(), type))
-  }
   let results: React.ReactNode[] = []
   const data = query.data?.pages ?? []
   if (type === 'Posts') results = [...new Map(data.flatMap(page => page.posts).map(view => [view.post.id, view])).values()].filter(view => preferences.showNsfw || !view.post.nsfw && !view.community.nsfw).map(view => <PostCard key={view.post.id} view={view} />)
@@ -194,9 +183,11 @@ function SearchContent({ term, type, resultKey, changeType }: { term: string; ty
   </Card>)
   return <>
     <div className="page-heading"><span className="page-icon"><Search /></span><div><h1>Search</h1><p>Find posts, communities, discussions, and people.</p></div></div>
-    <form className="page-search" onSubmit={submit}><Search size={18} /><Input aria-label="Search query" autoFocus={!term} value={input} onChange={event => setInput(event.target.value)} placeholder="Search the fediverse…" /><Button>Search</Button></form>
+    <Button className="page-search-launch" variant="outline" aria-haspopup="dialog" aria-label={term ? 'Change search for ' + term : 'Open search'} onClick={() => setModal({ name: 'search', searchQuery: term, searchType: type })}>
+      <Search aria-hidden="true" /><span>{term || 'Search the fediverse'}</span>
+    </Button>
     <div className="feed-toolbar search-toolbar">
-      <div className="feed-tabs" aria-label="Search category">{searchTypes.map(([id, , label]) => <button type="button" key={id} aria-pressed={type === id} className={cn(type === id && 'selected')} onClick={() => changeType(id)}>{label}</button>)}</div>
+      <div className="feed-tabs" role="group" aria-label="Search category">{searchCategories.map(([id, , label]) => <button type="button" key={id} aria-pressed={type === id} className={cn(type === id && 'selected')} onClick={() => changeType(id)}>{label}</button>)}</div>
       <NativeSelect label="Sort search results" value={sort} onChange={setSort} options={[[ 'TopAll', 'Top results' ], [ 'New', 'Newest' ], [ 'Active', 'Active' ]]} />
     </div>
     {destination && <Card className="resolve-card"><Globe2 size={18} /><div><strong>Federated result found</strong><small>{term}</small></div><Button size="sm" asChild>

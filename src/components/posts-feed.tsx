@@ -1,11 +1,13 @@
+import { useEffect } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { ArrowDownWideNarrow, Globe2, LayoutGrid, List, Plus } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, FeedSkeleton, MoreButton, NativeSelect } from '@/components/shared'
 import { PostCard } from '@/components/posts'
 import { Button } from '@/components/ui/button'
 import { WelcomeCard } from '@/components/welcome-card'
 import { useApp } from '@/lib/app-state'
+import { getPostSourcePosition } from '@/lib/post-scroll'
 import type { FeedType, PostSort } from '@/lib/types'
 import { cn, hostname } from '@/lib/utils'
 
@@ -43,18 +45,27 @@ export function FeedControls({ sort, setSort }: { sort: PostSort; setSort: (valu
 type Pagination = { page?: number; page_cursor?: string }
 export function PostsFeed({ feed = 'All', sort, communityId, saved }: { feed?: FeedType; sort: PostSort; communityId?: number; saved?: boolean }) {
   const { client, scope, preferences, postUpdates } = useApp()
+  const location = useLocation()
+  const returning = useNavigationType() === 'POP' ? getPostSourcePosition(location) : undefined
   const query = useInfiniteQuery({
     queryKey: [...scope, saved ? 'saved' : 'posts', feed, sort, communityId, preferences.showNsfw],
     queryFn: ({ signal, pageParam }) => client.posts({
       type_: feed, sort, community_id: communityId, saved_only: saved, show_nsfw: preferences.showNsfw, ...pageParam,
     }, signal),
     initialPageParam: { page: 1 } as Pagination,
+    refetchOnMount: returning ? false : undefined,
     getNextPageParam: (last, pages, previous) => {
       if (last.next_page) return { page_cursor: last.next_page }
       if (last.next_page === undefined && !previous.page_cursor && last.posts.length === 16) return { page: pages.length + 1 }
       return undefined
     },
   })
+  const loadedPages = query.data?.pages.length ?? 0
+  const recoveringPages = Boolean(returning && loadedPages < returning.pages && query.hasNextPage && !query.isFetchNextPageError)
+  const { fetchNextPage, isFetching } = query
+  useEffect(() => {
+    if (recoveringPages && !isFetching) void fetchNextPage()
+  }, [fetchNextPage, isFetching, recoveringPages])
   if (query.isPending) return <FeedSkeleton />
   if (query.isError && !query.data) return <ErrorState error={query.error} retry={() => void query.refetch()} />
   const seen = new Set<number>()
@@ -67,13 +78,13 @@ export function PostsFeed({ feed = 'All', sort, communityId, saved }: { feed?: F
       && (!current.post.deleted || saved)
   }) ?? []
 
-  return <>
+  return <div data-feed-pages={loadedPages} aria-busy={recoveringPages || undefined}>
     {posts.length ? <div className="feed-stack">{posts.map(view => <PostCard key={view.post.id} view={view} />)}</div> : <EmptyState title={saved ? 'No saved posts' : 'No posts to show'} action={feed === 'Subscribed' && !saved ? <Button asChild><Link to="/communities">Find communities</Link></Button> : undefined}>
       {saved ? 'Save posts you want to come back to.' : feed === 'Subscribed' ? 'Follow communities to build your feed.' : 'Check another sort or try again later.'}
     </EmptyState>}
     {query.isFetchNextPageError && <ErrorState error={query.error} />}
     {query.hasNextPage && <MoreButton loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()} />}
-  </>
+  </div>
 }
 
 const feeds = [

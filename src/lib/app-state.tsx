@@ -1,14 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { actorName, DEFAULT_ORIGIN, instanceOrigin, LemmyClient } from '@/lib/lemmy'
-import type { CommentView, Layout, Person, PostView, Session, Theme } from '@/lib/types'
+import type { CommentView, Layout, Person, PostView, SearchType, Session, Theme } from '@/lib/types'
 import { readLocal, writeLocal } from '@/lib/utils'
 
 interface Preferences { theme: Theme; layout: Layout; showNsfw: boolean; showImages: boolean; showWelcome: boolean }
 const defaults: Preferences = { theme: 'system', layout: 'card', showNsfw: false, showImages: true, showWelcome: true }
-export type ModalName = 'login' | 'settings' | 'compose' | 'menu'
+export type ModalName = 'login' | 'settings' | 'compose' | 'menu' | 'search'
 type Notice = { message: string; kind: 'error' | 'success'; id: number }
-type ModalState = { name: ModalName; community?: string } | null
+type ModalState = { name: ModalName; community?: string; searchQuery?: string; searchType?: SearchType } | null
 
 function useAppState() {
   const [initial] = useState(() => {

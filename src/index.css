@@ -58,7 +58,7 @@
   --subtle-shadow: 0 1px 2px #19372608;
   --raised-shadow: 0 14px 36px #15332222;
   --surface-glass: #fffffffa;
-  --navigation-height: 68px;
+  --navigation-height: 60px;
 }
 
 .dark {
@@ -108,9 +108,6 @@
 .with-heading-action { flex-wrap: wrap; }
 .with-heading-action button { margin-left: auto; }
 .page-icon { width: 49px; height: 49px; border-radius: 12px; display: grid; place-items: center; background: var(--secondary); color: var(--secondary-foreground); flex: none; }
-.page-search { display: flex; position: relative; align-items: center; gap: 8px; color: var(--muted-foreground); margin-bottom: 14px; }
-.page-search > svg { position: absolute; left: 14px; pointer-events: none; }
-.page-search input { padding-left: 42px; min-width: 0; background: var(--card); height: 44px; }
 .discovery-toolbar, .search-toolbar, .inbox-toolbar { margin-top: 16px; }
 .community-toolbar { justify-content: flex-end; }
 .community-list-card, .message-card, .standalone-card, .person-search-card, .resolve-card { padding: 15px; gap: 9px; border-radius: 12px; box-shadow: var(--subtle-shadow); }
@@ -212,7 +209,7 @@
 .form-field { min-width: 0; display: grid; gap: 5px; font-size: .85rem; font-weight: 750; }
 .form-field small { color: var(--muted-foreground); font-size: .72rem; font-weight: 550; }
 .form-field textarea { resize: vertical; }
-.form-field input, .form-field textarea, .page-search input, .text-editor textarea { border-color: var(--control-border); }
+.form-field input, .form-field textarea, .text-editor textarea { border-color: var(--control-border); }
 .form-field input { min-height: 42px; }
 .field-with-icon { position: relative; display: flex; align-items: center; min-width: 0; }
 .field-with-icon > svg { position: absolute; left: 10px; color: var(--muted-foreground); pointer-events: none; }
@@ -272,7 +269,7 @@
   .comment-actions .vote-group button, .comment-actions .comment-icon { min-width: 36px; }
   .comment-actions .comment-icon, .read-control, .message-header button { height: 40px; min-width: 40px; }
   .collapse-comment { width: 28px; height: 34px; }
-  .form-field input:not([type=checkbox],[type=file]), .form-field textarea, .text-editor textarea, .page-search input { font-size: 1rem; }
+  .form-field input:not([type=checkbox],[type=file]), .form-field textarea, .text-editor textarea { font-size: 1rem; }
   [data-slot="dialog-close"] { width: 44px; height: 44px; top: 6px; right: 6px; }
   [data-slot="dialog-footer"] [data-slot="button"], .dialog-form > [data-slot="button"] { min-height: 44px; }
   .mobile-menu-dialog {

@@ -3,6 +3,7 @@ import { Check, Globe2, LoaderCircle, Moon, Rabbit, Sun } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { SideNavigation } from '@/components/shell'
 import { PostEditor } from '@/components/post-editor'
+import { SearchDialog } from '@/components/search-dialog'
 import { ExternalLink, NativeSelect } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -118,6 +119,7 @@ export function AppDialogs() {
   if (modal?.name === 'login') return <LoginDialog onClose={close} />
   if (modal?.name === 'settings') return <SettingsDialog onClose={close} />
   if (modal?.name === 'compose') return <PostEditor community={modal.community} onClose={close} />
+  if (modal?.name === 'search') return <SearchDialog initialQuery={modal.searchQuery} initialType={modal.searchType} onClose={close} />
   if (modal?.name === 'menu') return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent className="mobile-menu-dialog"><DialogHeader><DialogTitle>Burrow</DialogTitle><DialogDescription className="sr-only">Navigation and settings</DialogDescription></DialogHeader><SideNavigation close={close} /></DialogContent>
   </Dialog>
