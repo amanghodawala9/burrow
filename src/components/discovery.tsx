@@ -51,7 +51,7 @@ function CommunityCard({ view }: { view: CommunityView }) {
       </Link>
       <FollowButton view={view} small />
     </div>
-    {community.description && <div className="community-description"><Markdown value={community.description.slice(0, 320)} showImages={false} /></div>}
+    {community.description && <div className="community-description"><Markdown value={community.description.slice(0, 320)} showImages={false} excerpt /></div>}
     <div className="community-meta"><UsersRound size={15} /> {compact(counts?.subscribers)} subscribers {community.nsfw && <Badge variant="outline">NSFW</Badge>}</div>
   </Card>
 }
@@ -59,7 +59,7 @@ function CommunityCard({ view }: { view: CommunityView }) {
 export function CommunitiesPage() {
   const { client, scope, session, site, preferences, requireAccount } = useApp()
   const [filter, setFilter] = useState<FeedType>('All')
-  const [sort, setSort] = useState<PostSort>('Hot')
+  const [sort, setSort] = useState<PostSort>('TopWeek')
   const [search, setSearch] = useState('')
   const [creating, setCreating] = useState(false)
   const navigate = useNavigate()
@@ -82,7 +82,7 @@ export function CommunitiesPage() {
       <div className="feed-tabs" aria-label="Community sources">
         {(['All', 'Local', ...(session ? ['Subscribed'] : [])] as FeedType[]).map(value => <button key={value} type="button" aria-pressed={filter === value} className={cn(filter === value && 'selected')} onClick={() => setFilter(value)}>{value}</button>)}
       </div>
-      <NativeSelect label="Sort communities" value={sort} onChange={value => setSort(value as PostSort)} options={[[ 'Hot', 'Trending' ], [ 'TopAll', 'Most subscribers' ], [ 'New', 'Newest' ], [ 'TopDay', 'Active today' ]]} />
+      <NativeSelect label="Sort communities" value={sort} onChange={value => setSort(value as PostSort)} options={[[ 'TopWeek', 'Active this week' ], [ 'TopDay', 'Active today' ], [ 'TopAll', 'Most subscribers' ], [ 'New', 'Newest' ]]} />
     </div>
     {query.isPending && <FeedSkeleton />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}

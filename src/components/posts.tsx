@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import {
   ArrowDown, ArrowUp, Bookmark, ExternalLink as ExternalIcon, Flag, Link2, LockKeyhole, MessageCircle,
-  MoreHorizontal, Pencil, Pin, Share2, Trash2,
+  MoreHorizontal, Pencil, Pin, Play, Share2, Trash2,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Avatar, ExternalLink, Markdown, MediaImage } from '@/components/shared'
@@ -20,7 +20,7 @@ import { age, cn, compact, hostname, safeUrl } from '@/lib/utils'
 import { PostEditor } from '@/components/post-editor'
 
 export function Vote({ score, value, onVote, disabled, downvotes = true }: { score: number; value?: number; onVote: (score: number) => void; disabled?: boolean; downvotes?: boolean }) {
-  return <div className={cn('vote-group', value === 1 && 'voted-up', value === -1 && 'voted-down')} aria-label={score + ' points'}>
+  return <div className={cn('vote-group', value === 1 && 'voted-up', value === -1 && 'voted-down')} role="group" aria-label={score + ' points'}>
     <button type="button" aria-label="Upvote" aria-pressed={value === 1} disabled={disabled} onClick={() => onVote(value === 1 ? 0 : 1)}><ArrowUp /></button>
     <span title={score.toLocaleString() + ' points'}>{compact(score)}</span>
     {downvotes && <button type="button" aria-label="Downvote" aria-pressed={value === -1} disabled={disabled} onClick={() => onVote(value === -1 ? 0 : -1)}><ArrowDown /></button>}
@@ -53,7 +53,7 @@ export function ActionDialog({ open, onOpenChange, title, description, input, su
         catch (failure) { setError(failure instanceof Error ? failure.message : 'The request failed.') }
         finally { setBusy(false) }
       }}>
-        {input && <label className="form-field"><span>{input.label}</span><Textarea autoFocus required value={value} maxLength={input.maxLength} onChange={event => setValue(event.target.value)} rows={4} /></label>}
+        {input && <label className="form-field"><span>{input.label}</span><Textarea required value={value} maxLength={input.maxLength} onChange={event => setValue(event.target.value)} rows={4} /></label>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button>
@@ -83,9 +83,11 @@ export function PostCard({ view, detail = false, children }: { view: PostView; d
   const imagePost = Boolean(url && (post.url_content_type?.startsWith('image/') || /\.(?:png|jpe?g|webp|gif|avif)(?:$|[?#])/i.test(url)))
   const videoPost = Boolean(url && (post.url_content_type?.startsWith('video/') || /\.(?:mp4|webm)(?:$|[?#])/i.test(url)))
   const showMedia = preferences.showImages && (!post.nsfw || reveal)
-  const thumbnail = showMedia ? safeUrl(post.thumbnail_url) : undefined
+  const thumbnail = showMedia && url ? safeUrl(post.thumbnail_url) : undefined
+  const imageFallback = showMedia && imagePost ? url : undefined
   const text = !post.removed && !post.deleted && (!post.nsfw || reveal) ? post.body : undefined
   const linkPreview = Boolean(url && !imagePost && !videoPost)
+  const excerpt = text || (linkPreview && (!post.nsfw || reveal) ? post.embed_description : undefined)
   const mine = person?.id === creator.id
   const mutation = useMutation({
     mutationFn: async (input: { score: number } | { save: boolean }) => 'score' in input
@@ -106,13 +108,15 @@ export function PostCard({ view, detail = false, children }: { view: PostView; d
   }
 
   const authorLine = <div className="post-author">
-    <Link to={communityPath(communityName)} className="post-community">
-      <Avatar url={community.nsfw ? undefined : community.icon} name={community.name} /><strong>{community.title || community.name}</strong>
-    </Link>
-    <span aria-hidden="true">·</span>
-    <Link to={personPath(author)} className="post-user">u/{creator.name}</Link>
-    <span aria-hidden="true">·</span>
-    <time dateTime={post.published} title={new Date(post.published).toLocaleString()}>{age(post.published)}</time>
+    <Avatar url={community.nsfw ? undefined : community.icon} name={community.name} />
+    <div className="post-byline">
+      <Link to={communityPath(communityName)} className="post-community"><strong>{community.title || community.name}</strong></Link>
+      <div className="post-meta">
+        <Link to={personPath(author)} className="post-user">u/{creator.name}</Link>
+        <span aria-hidden="true">·</span>
+        <time dateTime={post.published} title={new Date(post.published).toLocaleString()}>{age(post.published)}</time>
+      </div>
+    </div>
   </div>
 
   return <Card className={cn('post-card', detail && 'post-detail', compactMode && 'post-compact')}>
@@ -143,16 +147,19 @@ export function PostCard({ view, detail = false, children }: { view: PostView; d
             </div>
             {detail ? <h1>{title}</h1> : <h2><Link to={path}>{title}</Link></h2>}
             {url && linkPreview && (!post.nsfw || reveal) && <ExternalLink href={url} className="post-source" title={host}><Link2 size={14} />{host}<ExternalIcon size={12} /></ExternalLink>}
-            {text && (detail ? <Markdown value={text} showImages={preferences.showImages} /> : !compactMode && <div className="post-excerpt"><Markdown value={text.slice(0, 650)} showImages={false} /></div>)}
+            {detail && text && <Markdown value={text} showImages={preferences.showImages} />}
+            {!detail && !compactMode && excerpt && <div className="post-excerpt"><Markdown value={excerpt.slice(0, 650)} showImages={false} excerpt /></div>}
           </div>
-          {!detail && thumbnail && (linkPreview || compactMode) && <Link to={path} className="post-thumbnail" aria-label={'Open ' + title}><MediaImage url={thumbnail} alt="" /></Link>}
+          {!detail && (thumbnail || imageFallback || showMedia && videoPost) && <Link to={path} className="post-thumbnail" aria-label={'Open ' + title}>
+            {(thumbnail || imageFallback) && <MediaImage url={thumbnail} fallbackUrl={imageFallback} alt="" />}
+            {videoPost && <span className="thumbnail-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>}
+          </Link>}
         </div>
         {post.nsfw && !reveal && <Button className="reveal-button" size="sm" variant="outline" onClick={() => setReveal(true)}>Reveal sensitive content</Button>}
-        {showMedia && imagePost && (detail || !compactMode) && <div className="post-image-frame">
-          {detail ? <ExternalLink href={url} aria-label="Open original image"><MediaImage url={url} alt={post.alt_text ?? ''} /></ExternalLink> :
-            <Link to={path} aria-label={'Open ' + title}><MediaImage url={thumbnail ?? url} alt={post.alt_text ?? ''} /></Link>}
+        {detail && imageFallback && <div className="post-image-frame">
+          <ExternalLink href={url} aria-label="Open original image"><MediaImage url={url} fallbackUrl={thumbnail} alt={post.alt_text || title} /></ExternalLink>
         </div>}
-        {showMedia && videoPost && (detail || !compactMode) && <video className="post-video" src={url} poster={thumbnail} controls preload="none" />}
+        {detail && showMedia && videoPost && <video className="post-video" src={url} poster={thumbnail} controls preload="none" />}
         {detail && linkPreview && thumbnail && <ExternalLink href={url} className="detail-link-preview"><MediaImage url={thumbnail} alt="" /><span><strong>{post.embed_title || host}</strong>{post.embed_description && <small>{post.embed_description}</small>}</span><ExternalIcon size={16} /></ExternalLink>}
         {detail && url && !showMedia && (imagePost || videoPost) && (!post.nsfw || reveal) && <ExternalLink href={url} className="post-source"><ExternalIcon size={14} /> Open media on {host}</ExternalLink>}
       </div>

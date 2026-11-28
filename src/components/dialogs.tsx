@@ -103,7 +103,7 @@ function SettingsDialog({ onClose }: { onClose: () => void }) {
           <div className="settings-row"><span>Feed layout</span><NativeSelect label="Feed layout" value={preferences.layout} onChange={layout => updatePreferences({ layout: layout as Layout })} options={[[ 'card', 'Cards' ], [ 'compact', 'Compact' ]]} /></div>
           <label className="check-field"><input type="checkbox" checked={preferences.showImages} onChange={event => updatePreferences({ showImages: event.target.checked })} /> Show images and videos</label>
           <label className="check-field"><input type="checkbox" checked={preferences.showNsfw} onChange={event => updatePreferences({ showNsfw: event.target.checked })} /> Include NSFW posts and communities</label>
-          <label className="check-field"><input type="checkbox" checked={preferences.showWelcome} onChange={event => updatePreferences({ showWelcome: event.target.checked })} /> Show the welcome banner</label>
+          <label className="check-field"><input type="checkbox" checked={preferences.showWelcome} onChange={event => updatePreferences({ showWelcome: event.target.checked })} /> Show the welcome card</label>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
         <DialogFooter><Button disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}{value.trim() === origin ? 'Done' : 'Connect'}</Button></DialogFooter>

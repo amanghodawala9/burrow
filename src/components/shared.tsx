@@ -16,21 +16,21 @@ export function ExternalLink({ href, children, className, ...rest }: { href?: st
 export function Avatar({ url, name, className }: { url?: string; name: string; className?: string }) {
   const { preferences } = useApp()
   const [failed, setFailed] = useState<string>()
+  const [loaded, setLoaded] = useState<string>()
   const src = preferences.showImages ? safeUrl(url) : undefined
   const tones = ['violet', 'blue', 'green', 'orange', 'pink']
   const tone = tones[Array.from(name).reduce((sum, char) => sum + char.charCodeAt(0), 0) % tones.length]
   return <span className={cn('avatar', 'avatar-' + tone, className)} aria-hidden="true">
-    {src && src !== failed
-      ? <img src={src} alt="" onError={() => setFailed(src)} loading="lazy" />
-      : name.replace(/^[!@]/, '').slice(0, 1).toUpperCase() || <Globe2 size={16} />}
+    {(!src || src !== loaded || src === failed) && (name.replace(/^[!@]/, '').slice(0, 1).toUpperCase() || <Globe2 size={16} />)}
+    {src && src !== failed && <img src={src} alt="" onLoad={() => setLoaded(src)} onError={() => setFailed(src)} loading="lazy" />}
   </span>
 }
 
-export function MediaImage({ url, alt, className }: { url?: string; alt: string; className?: string }) {
-  const src = safeUrl(url)
-  const [failed, setFailed] = useState<string>()
-  if (!src || src === failed) return <div className={cn('missing-image', className)} aria-label="Image unavailable"><ImageOff size={22} /></div>
-  return <img className={className} src={src} alt={alt} loading="lazy" onError={() => setFailed(src)} />
+export function MediaImage({ url, fallbackUrl, alt, className }: { url?: string; fallbackUrl?: string; alt: string; className?: string }) {
+  const [failed, setFailed] = useState<string[]>([])
+  const src = [safeUrl(url), safeUrl(fallbackUrl)].find(value => value && !failed.includes(value))
+  if (!src) return <div className={cn('missing-image', className)} role="img" aria-label="Image unavailable"><ImageOff size={22} /></div>
+  return <img key={src} className={className} src={src} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(old => [...old, src])} />
 }
 
 function markdownSections(value: string) {
@@ -63,17 +63,17 @@ function markdownSections(value: string) {
   return sections
 }
 
-export function Markdown({ value, showImages = true }: { value: string; showImages?: boolean }) {
+export function Markdown({ value, showImages = true, excerpt = false }: { value: string; showImages?: boolean; excerpt?: boolean }) {
   const render = (body: string) => <ReactMarkdown
       remarkPlugins={[remarkGfm]}
       skipHtml
       components={{
-        a: ({ href, children }) => <ExternalLink href={href}>{children}</ExternalLink>,
+        a: ({ href, children }) => excerpt ? <span>{children}</span> : <ExternalLink href={href}>{children}</ExternalLink>,
         img: ({ src, alt }) => showImages ? <MediaImage url={typeof src === 'string' ? src : undefined} alt={alt ?? ''} /> : <span>{alt || 'Image'}</span>,
       }}
     >{body}</ReactMarkdown>
   return <div className="markdown">
-    {markdownSections(value).map((section, index) => section.spoiler
+    {markdownSections(value).filter(section => !excerpt || !section.spoiler).map((section, index) => section.spoiler
       ? <details key={index}><summary>{section.spoiler}</summary>{render(section.body)}</details>
       : <Fragment key={index}>{render(section.body)}</Fragment>)}
   </div>

@@ -1,12 +1,13 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { Flame, Globe2, House, LayoutGrid, List, Plus, UsersRound, X } from 'lucide-react'
+import { ArrowDownWideNarrow, Globe2, LayoutGrid, List, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState, ErrorState, FeedSkeleton, MoreButton, NativeSelect } from '@/components/shared'
 import { PostCard } from '@/components/posts'
 import { Button } from '@/components/ui/button'
+import { WelcomeCard } from '@/components/welcome-card'
 import { useApp } from '@/lib/app-state'
 import type { FeedType, PostSort } from '@/lib/types'
-import { cn } from '@/lib/utils'
+import { cn, hostname } from '@/lib/utils'
 
 export const postSorts: ReadonlyArray<readonly [PostSort, string]> = [
   ['Active', 'Active'], ['Hot', 'Hot'], ['New', 'New'], ['TopDay', 'Top today'], ['TopWeek', 'Top this week'],
@@ -31,8 +32,8 @@ export function useFeedSort(fallback: PostSort = 'Active') {
 export function FeedControls({ sort, setSort }: { sort: PostSort; setSort: (value: string) => void }) {
   const { preferences, updatePreferences } = useApp()
   return <div className="feed-options">
-    <div className="sort-control"><Flame size={16} aria-hidden /><NativeSelect label="Sort posts" value={sort} onChange={setSort} options={postSorts} /></div>
-    <div className="view-toggle" aria-label="Feed layout">
+    <div className="sort-control"><ArrowDownWideNarrow size={16} aria-hidden /><NativeSelect label="Sort posts" value={sort} onChange={setSort} options={postSorts} /></div>
+    <div className="view-toggle" role="group" aria-label="Feed layout">
       <Button size="icon" variant="ghost" aria-label="Card view" title="Card view" aria-pressed={preferences.layout === 'card'} onClick={() => updatePreferences({ layout: 'card' })}><LayoutGrid /></Button>
       <Button size="icon" variant="ghost" aria-label="Compact view" title="Compact view" aria-pressed={preferences.layout === 'compact'} onClick={() => updatePreferences({ layout: 'compact' })}><List /></Button>
     </div>
@@ -76,45 +77,41 @@ export function PostsFeed({ feed = 'All', sort, communityId, saved }: { feed?: F
 }
 
 const feeds = [
-  { value: 'All', label: 'All', icon: Globe2 },
-  { value: 'Local', label: 'Local', icon: House },
-  { value: 'Subscribed', label: 'Subscribed', icon: UsersRound },
+  { value: 'All', label: 'All posts' },
+  { value: 'Local', label: 'Local' },
+  { value: 'Subscribed', label: 'Subscribed' },
 ] as const
 
 export function HomePage({ subscriptions = false }: { subscriptions?: boolean }) {
-  const { session, preferences, updatePreferences, setModal, compose } = useApp()
+  const { origin, session, setModal, compose } = useApp()
   const [search, setSearch] = useSearchParams()
   const [sort, setSort] = useFeedSort()
   const feed = subscriptions ? 'Subscribed' : feeds.find(item => item.value === search.get('feed'))?.value ?? 'All'
   return <>
-    {!subscriptions && preferences.showWelcome && <section className="welcome-card" aria-label="Welcome to Burrow">
-      <div className="welcome-copy">
-        <div className="welcome-eyebrow"><span /> A LEMMY CLIENT</div>
-        <h1>Find your people.</h1>
-        <p>Discover communities and join the conversation across the fediverse.</p>
-        <Button asChild variant="secondary" className="welcome-button"><Link to="/communities">Explore communities</Link></Button>
+    <div className="feed-page-heading">
+      <div>
+        <h1>{subscriptions ? 'Subscriptions' : 'Home feed'}</h1>
+        <p>{feed === 'Subscribed' ? 'Posts from communities you follow.' : feed === 'Local' ? 'Posts from ' + hostname(origin) + '.' : 'Posts from across the fediverse.'}</p>
       </div>
-      <Button variant="ghost" size="icon" className="welcome-close" aria-label="Dismiss welcome banner" onClick={() => updatePreferences({ showWelcome: false })}><X /></Button>
-    </section>}
-    <div className="feed-heading">
-      {subscriptions || !preferences.showWelcome ? <h1>{subscriptions ? 'Subscriptions' : 'Home feed'}</h1> : <h2>Home feed</h2>}
-      <Button variant="outline" className="inline-create" onClick={() => compose()}><Plus /> Create post</Button>
+      <Button variant="outline" className="inline-create" aria-label="Create post" onClick={() => compose()}><Plus /> Post</Button>
+      <button type="button" className="feed-instance" aria-label={'Change browsing instance, currently ' + hostname(origin)} onClick={() => setModal({ name: 'settings' })}><Globe2 size={16} />{hostname(origin)}</button>
     </div>
-    <div className="feed-toolbar">
-      {!subscriptions ? <div className="feed-tabs" aria-label="Feed source">
-        {feeds.map(({ value, label, icon: Icon }) => <button key={value} type="button" aria-pressed={value === feed} className={cn(value === feed && 'selected')} onClick={() => {
+    <div className={cn('feed-toolbar', 'home-toolbar', subscriptions && 'subscriptions-toolbar')}>
+      {!subscriptions ? <div className="feed-tabs" role="group" aria-label="Feed source">
+        {feeds.map(({ value, label }) => <button key={value} type="button" aria-pressed={value === feed} className={cn(value === feed && 'selected')} onClick={() => {
           setSearch(old => {
             const next = new URLSearchParams(old)
             if (value === 'All') next.delete('feed')
             else next.set('feed', value)
             return next
           })
-        }}><Icon size={16} /> {label}</button>)}
+        }}>{label}</button>)}
       </div> : <Button variant="outline" asChild><Link to="/communities">Browse communities</Link></Button>}
       <FeedControls sort={sort} setSort={setSort} />
     </div>
     {feed === 'Subscribed' && !session
       ? <EmptyState title="Your subscribed feed" action={<Button onClick={() => setModal({ name: 'login' })}>Sign in</Button>}>Sign in to see posts from the communities you follow.</EmptyState>
       : <PostsFeed feed={feed} sort={sort} />}
+    {!subscriptions && <WelcomeCard className="welcome-mobile" />}
   </>
 }
