@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AppDialogs } from '@/components/dialogs'
+import { PostBackButton } from '@/components/post-navigation'
 import { PostCard } from '@/components/posts'
 import { HomePage } from '@/components/posts-feed'
 import { EmptyState, ErrorState, FeedSkeleton } from '@/components/shared'
@@ -64,7 +65,7 @@ export default function App() {
         <Route path="/subscribed" element={<HomePage subscriptions />} />
         <Route path="/communities" element={<CommunitiesPage />} />
         <Route path="/c/:name" element={<CommunityPage />} />
-        <Route path="/post/:id" element={<PostPage />} />
+        <Route path="/post/:id" element={<><PostBackButton /><PostPage /></>} />
         <Route path="/u/:name" element={<ProfilePage />} />
         <Route path="/search" element={<SearchPage />} />
         <Route path="/saved" element={<SavedPage />} />

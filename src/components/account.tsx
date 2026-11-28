@@ -4,6 +4,7 @@ import { Bell, Bookmark, Check, CheckCheck, ExternalLink as ExternalIcon, Inbox,
 import { Link, useParams } from 'react-router-dom'
 import { StandaloneComment, TextEditor } from '@/components/comments'
 import { ActionDialog, PostCard } from '@/components/posts'
+import { PostLink } from '@/components/post-navigation'
 import { PostsFeed, useFeedSort } from '@/components/posts-feed'
 import { ProfileEditor } from '@/components/manage-account'
 import { Avatar, EmptyState, ErrorState, ExternalLink, FeedSkeleton, Markdown, MoreButton, NativeSelect } from '@/components/shared'
@@ -190,7 +191,7 @@ function InboxNotification({ view, refresh }: { view: Notification; refresh: () 
   return <div className={cn('inbox-item', item && !item.read && 'unread-item')}>
     {item && <Button variant="ghost" size="icon" className="read-control" disabled={mutation.isPending} aria-label={item.read ? 'Mark unread' : 'Mark read'} title={item.read ? 'Mark unread' : 'Mark read'} onClick={() => mutation.mutate()}><Check /></Button>}
     {!preferences.showNsfw && (view.post.nsfw || view.community.nsfw)
-      ? <Card className="hidden-notification"><span>Sensitive {kind}</span><Link to={postPath(view.comment.post_id, view.comment.id)}>Open discussion</Link></Card>
+      ? <Card className="hidden-notification"><span>Sensitive {kind}</span><PostLink to={postPath(view.comment.post_id, view.comment.id)}>Open discussion</PostLink></Card>
       : <StandaloneComment view={view} />}
   </div>
 }

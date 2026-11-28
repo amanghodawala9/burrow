@@ -18,6 +18,7 @@ import { communityPath, personPath, postPath } from '@/lib/routes'
 import type { PostView } from '@/lib/types'
 import { age, cn, compact, hostname, safeUrl } from '@/lib/utils'
 import { PostEditor } from '@/components/post-editor'
+import { PostLink } from '@/components/post-navigation'
 
 export function Vote({ score, value, onVote, disabled, downvotes = true }: { score: number; value?: number; onVote: (score: number) => void; disabled?: boolean; downvotes?: boolean }) {
   return <div className={cn('vote-group', value === 1 && 'voted-up', value === -1 && 'voted-down')} role="group" aria-label={score + ' points'}>
@@ -87,6 +88,7 @@ export function PostCard({ view, detail = false, children }: { view: PostView; d
   const imageFallback = showMedia && imagePost ? url : undefined
   const text = !post.removed && !post.deleted && (!post.nsfw || reveal) ? post.body : undefined
   const linkPreview = Boolean(url && !imagePost && !videoPost)
+  const DiscussionLink = detail ? Link : PostLink
   const excerpt = text || (linkPreview && (!post.nsfw || reveal) ? post.embed_description : undefined)
   const mine = person?.id === creator.id
   const mutation = useMutation({
@@ -145,15 +147,15 @@ export function PostCard({ view, detail = false, children }: { view: PostView; d
               {post.locked && <Badge variant="secondary"><LockKeyhole /> Locked</Badge>}
               {post.nsfw && <Badge variant="outline">NSFW</Badge>}
             </div>
-            {detail ? <h1>{title}</h1> : <h2><Link to={path}>{title}</Link></h2>}
+            {detail ? <h1>{title}</h1> : <h2><PostLink to={path}>{title}</PostLink></h2>}
             {url && linkPreview && (!post.nsfw || reveal) && <ExternalLink href={url} className="post-source" title={host}><Link2 size={14} />{host}<ExternalIcon size={12} /></ExternalLink>}
             {detail && text && <Markdown value={text} showImages={preferences.showImages} />}
             {!detail && !compactMode && excerpt && <div className="post-excerpt"><Markdown value={excerpt.slice(0, 650)} showImages={false} excerpt /></div>}
           </div>
-          {!detail && (thumbnail || imageFallback || showMedia && videoPost) && <Link to={path} className="post-thumbnail" aria-label={'Open ' + title}>
+          {!detail && (thumbnail || imageFallback || showMedia && videoPost) && <PostLink to={path} className="post-thumbnail" aria-label={'Open ' + title}>
             {(thumbnail || imageFallback) && <MediaImage url={thumbnail} fallbackUrl={imageFallback} alt="" />}
             {videoPost && <span className="thumbnail-play" aria-hidden="true"><Play size={16} fill="currentColor" /></span>}
-          </Link>}
+          </PostLink>}
         </div>
         {post.nsfw && !reveal && <Button className="reveal-button" size="sm" variant="outline" onClick={() => setReveal(true)}>Reveal sensitive content</Button>}
         {detail && imageFallback && <div className="post-image-frame">
@@ -165,7 +167,7 @@ export function PostCard({ view, detail = false, children }: { view: PostView; d
       </div>
       <div className="post-actions">
         <Vote score={counts?.score ?? 0} value={my_vote} downvotes={app.site.data?.site_view.local_site?.enable_downvotes !== false} disabled={mutation.isPending || post.deleted || post.removed} onVote={score => { if (requireAccount()) mutation.mutate({ score }) }} />
-        <Button asChild variant="ghost" size="sm" className="action-button"><Link to={path} aria-label={commentCount + ' ' + commentLabel} onClick={detail ? event => { event.preventDefault(); document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' }) } : undefined}><MessageCircle /><span>{compact(commentCount)}<span className="comment-label"> {commentLabel}</span></span></Link></Button>
+        <Button asChild variant="ghost" size="sm" className="action-button"><DiscussionLink to={path} aria-label={commentCount + ' ' + commentLabel} onClick={detail ? event => { event.preventDefault(); document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' }) } : undefined}><MessageCircle /><span>{compact(commentCount)}<span className="comment-label"> {commentLabel}</span></span></DiscussionLink></Button>
         <Button variant="ghost" size="sm" className={cn('action-button', saved && 'action-saved')} aria-label={saved ? 'Remove saved post' : 'Save post'} aria-pressed={Boolean(saved)} disabled={mutation.isPending} onClick={() => { if (requireAccount()) mutation.mutate({ save: !saved }) }}><Bookmark /><span className="action-text">{saved ? 'Saved' : 'Save'}</span></Button>
         <Button variant="ghost" size="sm" className="action-button" aria-label="Share post" onClick={() => void share()}><Share2 /><span className="action-text">Share</span></Button>
         {children}

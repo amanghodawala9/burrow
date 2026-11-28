@@ -3,6 +3,7 @@ import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { Bell, BellOff, Check, Compass, ExternalLink as ExternalIcon, Flag, Globe2, LoaderCircle, MoreHorizontal, Plus, Search, UsersRound } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ActionDialog, PostCard } from '@/components/posts'
+import { PostLink } from '@/components/post-navigation'
 import { FeedControls, PostsFeed, useFeedSort } from '@/components/posts-feed'
 import { StandaloneComment } from '@/components/comments'
 import { CommunityEditor } from '@/components/manage-account'
@@ -198,7 +199,9 @@ function SearchContent({ term, type, resultKey, changeType }: { term: string; ty
       <div className="feed-tabs" aria-label="Search category">{searchTypes.map(([id, , label]) => <button type="button" key={id} aria-pressed={type === id} className={cn(type === id && 'selected')} onClick={() => changeType(id)}>{label}</button>)}</div>
       <NativeSelect label="Sort search results" value={sort} onChange={setSort} options={[[ 'TopAll', 'Top results' ], [ 'New', 'Newest' ], [ 'Active', 'Active' ]]} />
     </div>
-    {destination && <Card className="resolve-card"><Globe2 size={18} /><div><strong>Federated result found</strong><small>{term}</small></div><Button size="sm" asChild><Link to={destination}>Open result</Link></Button></Card>}
+    {destination && <Card className="resolve-card"><Globe2 size={18} /><div><strong>Federated result found</strong><small>{term}</small></div><Button size="sm" asChild>
+      {destination.startsWith('/post/') ? <PostLink to={destination}>Open result</PostLink> : <Link to={destination}>Open result</Link>}
+    </Button></Card>}
     {!term && <EmptyState title="What are you looking for?">Enter a keyword, a federated handle, or the URL of a Lemmy post.</EmptyState>}
     {term && query.isPending && <FeedSkeleton />}
     {term && query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}

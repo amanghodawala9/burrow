@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Bookmark, ChevronDown, ChevronRight, ExternalLink as ExternalIcon, Flag, Link2, LoaderCircle, MessageCircle, MoreHorizontal, Pencil, Reply, Trash2 } from 'lucide-react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { PostLink } from '@/components/post-navigation'
 import { ActionDialog, copyPage, Vote } from '@/components/posts'
 import { Avatar, EmptyState, ErrorState, ExternalLink, FeedSkeleton, Markdown, NativeSelect } from '@/components/shared'
 import { Button } from '@/components/ui/button'
@@ -87,7 +88,7 @@ function CommentItem({ view, children, canReply, onReply, standalone = false, ha
   const author = displayActor(creator)
 
   return <article className={cn('comment-item', standalone && 'standalone-comment')} id={'comment-' + comment.id}>
-    {standalone && <div className="comment-context"><Link to={communityPath(displayActor(current.community))}>{current.community.title}</Link><span>·</span><Link to={path}>{current.post.name}</Link></div>}
+    {standalone && <div className="comment-context"><Link to={communityPath(displayActor(current.community))}>{current.community.title}</Link><span>·</span><PostLink to={path}>{current.post.name}</PostLink></div>}
     <header className="comment-header">
       {!standalone && <button className="collapse-comment" type="button" aria-label={collapsed ? 'Expand comment' : 'Collapse comment'} aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}</button>}
       <Link className="comment-author" to={personPath(author)}><Avatar url={creator.avatar} name={creator.name} /><strong>{creator.display_name || creator.name}</strong></Link>
@@ -101,7 +102,7 @@ function CommentItem({ view, children, canReply, onReply, standalone = false, ha
         <div className="comment-actions">
           <Vote score={counts?.score ?? 0} value={my_vote} downvotes={site.data?.site_view.local_site?.enable_downvotes !== false} disabled={mutation.isPending || !usable} onVote={score => { if (requireAccount()) mutation.mutate({ score }) }} />
           {canReply && usable && <Button variant="ghost" size="sm" className="action-button" onClick={() => { if (requireAccount()) setActive(active === 'reply' ? null : 'reply') }}><Reply /> Reply</Button>}
-          {standalone && <Button asChild variant="ghost" size="sm" className="action-button"><Link to={path}><MessageCircle /> Open thread</Link></Button>}
+          {standalone && <Button asChild variant="ghost" size="sm" className="action-button"><PostLink to={path}><MessageCircle /> Open thread</PostLink></Button>}
           <Button variant="ghost" size="icon" className={cn('comment-icon', saved && 'action-saved')} disabled={mutation.isPending} aria-label={saved ? 'Remove saved comment' : 'Save comment'} aria-pressed={Boolean(saved)} onClick={() => { if (requireAccount()) mutation.mutate({ save: !saved }) }}><Bookmark /></Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="comment-icon" aria-label="Comment options"><MoreHorizontal /></Button></DropdownMenuTrigger>
@@ -147,6 +148,7 @@ export function StandaloneComment({ view }: { view: CommentView }) {
 
 export function CommentThread({ view }: { view: PostView }) {
   const { client, scope, session, setModal, notify, fail, cache } = useApp()
+  const { state } = useLocation()
   const [params, setParams] = useSearchParams()
   const selectedId = Number(params.get('comment')) || undefined
   const [sort, setSort] = useState<CommentSort>('Hot')
@@ -213,7 +215,7 @@ export function CommentThread({ view }: { view: PostView }) {
       setExtra([])
       setAllLoaded(false)
       setFlatPage(1)
-      setParams(old => { const next = new URLSearchParams(old); next.delete('comment'); return next })
+      setParams(old => { const next = new URLSearchParams(old); next.delete('comment'); return next }, { replace: true, state })
     }}>View all comments</Button>}
     {query.isPending && <FeedSkeleton />}
     {query.isError && <ErrorState error={query.error} retry={() => void query.refetch()} />}

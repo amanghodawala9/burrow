@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Bell, Bookmark, Compass, ExternalLink as ExternalIcon, Globe2, House, LogOut, Menu, Plus,
   Rabbit, Search, Settings2, TrendingUp, UsersRound, UserRound,
 } from 'lucide-react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { Avatar, ExternalLink, NoticeView } from '@/components/shared'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -13,7 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { WelcomeCard } from '@/components/welcome-card'
 import { useApp } from '@/lib/app-state'
 import { actorName } from '@/lib/lemmy'
-import { communityPath, personPath, searchPath } from '@/lib/routes'
+import { communityPath, getPostSourceScroll, personPath, searchPath } from '@/lib/routes'
 import { cn, compact, hostname } from '@/lib/utils'
 
 const navigation = [
@@ -184,8 +184,14 @@ function MobileNavigation() {
 
 export function Shell({ children }: { children: ReactNode }) {
   const { notice, setNotice } = useApp()
-  const location = useLocation()
-  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
+  const { key, pathname } = useLocation()
+  const navigationType = useNavigationType()
+  const previousPathname = useRef<string>(undefined)
+  useLayoutEffect(() => {
+    if (previousPathname.current === pathname) return
+    previousPathname.current = pathname
+    window.scrollTo(0, navigationType === 'POP' ? getPostSourceScroll(key) ?? 0 : 0)
+  }, [key, navigationType, pathname])
   return <>
     <a className="skip-link" href="#main-content" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>Skip to content</a>
     <Header />
